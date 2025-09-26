@@ -13,7 +13,7 @@ contract UserRegistry is Pausable, Ownable, ReentrancyGuard {
 
     mapping(address => bool) public isUser;
     
-    event UserRegistered(address indexed user);
+    event UserRegistered(address indexed user, IdentityAndReputation.AgentRole role);
     event AgentRegistered(address indexed agent, IdentityAndReputation.AgentRole role);
 
     constructor(address _identityAndReputationAddress, address initialOwner) Ownable(initialOwner) {
@@ -26,7 +26,14 @@ contract UserRegistry is Pausable, Ownable, ReentrancyGuard {
         
         isUser[msg.sender] = true;
         
-        emit UserRegistered(msg.sender);
+        // Get role from IdentityAndReputation contract
+        IdentityAndReputation.AgentRole role = identityAndReputation.getAgentRole(msg.sender);
+        
+        if (role == IdentityAndReputation.AgentRole.GENERAL_USER) {
+            emit UserRegistered(msg.sender, role);
+        } else {
+            emit AgentRegistered(msg.sender, role);
+        }
     }
     
     function isRegistered(address _user) external view returns (bool) {
@@ -34,6 +41,9 @@ contract UserRegistry is Pausable, Ownable, ReentrancyGuard {
     }
     
     function isVerifiedAgent(address _agent, IdentityAndReputation.AgentRole _role) external view returns (bool) {
-        return identityAndReputation.isAgent(_agent) && identityAndReputation.getAgentRole(_agent) == _role;
+        return isUser[_agent] && 
+               identityAndReputation.isAgent(_agent) && 
+               identityAndReputation.getAgentRole(_agent) == _role &&
+               identityAndReputation.isKYCVerified(_agent);
     }
 }
